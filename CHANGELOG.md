@@ -2,6 +2,14 @@
 
 Todas as alterações relevantes do projeto serão registradas aqui.
 
+## 2026-11-30 — Seleção livre para editar a máscara
+
+- Adicionada ferramenta de seleção à mão livre no refinador ISNet.
+- O contorno da seleção é desenhado diretamente sobre a imagem e acompanha o zoom.
+- Permite apagar a área delimitada ou manter somente a área delimitada, removendo o exterior.
+- A aplicação da seleção é registrada no histórico de desfazer/refazer; Escape cancela a seleção em andamento.
+- A seleção é processada localmente e não altera os pixels originais.
+
 ## 2026-11-30 — Teste WASM automático e novas ferramentas de máscara
 
 - Ao carregar uma imagem no laboratório, o teste WASM é iniciado automaticamente; o usuário não precisa acionar o botão manualmente.
