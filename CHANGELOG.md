@@ -1,5 +1,16 @@
 # Histórico de mudanças
 
+## 2026-11-30 — Correção da seleção livre e dos controles
+
+- Corrigido o encerramento do contorno: o último ponto do ponteiro agora é incluído antes de validar a seleção.
+- Ao terminar o desenho, o modo de seleção é encerrado sem apagar o contorno; os botões de aplicar ficam habilitados e a seleção não é sobrescrita por um novo traço acidental.
+- O botão da ferramenta alterna entre desenhar e cancelar, e passa a indicar quando já existe uma seleção pronta.
+- Corrigido o atalho Escape, que antes era ignorado quando pressionado sem Ctrl/Cmd.
+- Removido um listener duplicado de pointerdown e melhorado o tratamento de cancelamento/captura do ponteiro.
+- Ações globais da máscara e redefinição limpam seleções pendentes para evitar estados conflitantes.
+- Mantidos mouse, toque, zoom e histórico de desfazer/refazer.
+
+
 Todas as alterações relevantes do projeto serão registradas aqui.
 
 ## 2026-11-30 — Seleção livre para editar a máscara
