@@ -2,6 +2,14 @@
 
 Todas as alterações relevantes do projeto serão registradas aqui.
 
+## 2026-11-30 — Teste WASM automático e novas ferramentas de máscara
+
+- Ao carregar uma imagem no laboratório, o teste WASM é iniciado automaticamente; o usuário não precisa acionar o botão manualmente.
+- O botão de WebGPU permanece disponível apenas em navegadores que expõem essa capacidade.
+- Adicionadas ações rápidas para inverter a máscara, preencher toda a imagem, limpar toda a máscara e suavizar as bordas.
+- Todas as ações rápidas entram no histórico e podem ser desfeitas/refeitas; a máscara original continua disponível em Redefinir.
+- Mantido o processamento local e a exportação PNG com transparência.
+
 ## 2026-11-18 — Pesquisa e seleção preliminar do motor de IA
 
 - Documentada a avaliação de BiRefNet Lite Web (MIT) como candidato principal para protótipo ONNX Runtime Web.
