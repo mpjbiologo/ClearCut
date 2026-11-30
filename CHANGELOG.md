@@ -53,3 +53,21 @@ Todas as alterações relevantes do projeto serão registradas aqui.
 - O contorno muda de cor conforme o modo Remover ou Restaurar e não interfere na imagem exportada.
 - Implementados atalhos Ctrl+Z / Cmd+Z para desfazer, Ctrl+Shift+Z / Cmd+Shift+Z e Ctrl+Y / Cmd+Y para refazer.
 - Atalhos não interceptam a digitação em campos de formulário.
+
+
+## 2026-11-27 — Correção do posicionamento do pincel e do histórico
+
+- Corrigido o mapeamento entre coordenadas do ponteiro na tela e pixels reais do canvas, considerando a escala efetivamente renderizada.
+- Movido o indicador circular para fora do contêiner com rolagem, evitando deslocamentos causados pelo contexto de posicionamento e recorte do editor.
+- O canvas mantém suas dimensões durante os traços, evitando reinicializações desnecessárias enquanto o ponteiro está capturado.
+- O atalho de desfazer/refazer passou a escutar em captura e não é bloqueado quando o foco permanece em controles de ajuste como os sliders; campos de texto continuam protegidos.
+- A área de edição recebe foco ao iniciar um traço, tornando os atalhos previsíveis.
+
+
+## 2026-11-30 — Zoom real do editor e alinhamento do cursor
+
+- Corrigida a área de visualização para respeitar o tamanho em pixels definido pelo zoom, removendo limites CSS que comprimiam a imagem e impediam ampliar acima da área disponível.
+- Aumentado o zoom máximo para 400%, com rolagem horizontal e vertical para navegar em imagens ampliadas.
+- Adicionados comandos para ajustar a imagem à área visível e retornar a 100%.
+- O cursor circular usa a escala horizontal e vertical efetiva do canvas e permanece em coordenadas da janela, sobre a posição real do ponteiro.
+- O pincel continua atuando nas coordenadas correspondentes da imagem original, independentemente do zoom e da rolagem.
