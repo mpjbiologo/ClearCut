@@ -45,14 +45,79 @@
           </div>
           <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp,image/avif" hidden>
           <div class="preview-footer"><span id="fileName" class="muted">Nenhum arquivo carregado</span><button id="clearButton" class="text-button" type="button" disabled>Limpar imagem</button></div>
+          <div class="zoom-controls" aria-label="Zoom da pré-visualização">
+            <button id="zoomOut" class="zoom-button" type="button" aria-label="Diminuir zoom" disabled>−</button>
+            <span id="zoomValue" class="zoom-value">100%</span>
+            <button id="zoomIn" class="zoom-button" type="button" aria-label="Aumentar zoom" disabled>+</button>
+            <button id="zoomFit" class="text-button" type="button" disabled>Ajustar à tela</button>
+          </div>
         </section>
         <aside class="tools-panel">
           <div class="panel-heading"><span>FERRAMENTAS</span><span class="coming-tag">EM DESENVOLVIMENTO</span></div>
-          <div class="tool-card tool-card-active"><span class="tool-icon">✦</span><div><strong>Remoção com IA</strong><p>Segmentação local no navegador</p></div><span class="tool-state">Próxima etapa</span></div>\n          <a class="lab-entry" href="./isnet-lab.html">Abrir laboratório experimental ISNet ↗</a>
-          <div class="tool-card"><span class="tool-icon">◐</span><div><strong>Trocar fundo</strong><p>Cores, gradientes e imagens</p></div><span class="tool-lock">02</span></div>
-          <div class="tool-card"><span class="tool-icon">✎</span><div><strong>Refinar recorte</strong><p>Pincéis para remover e restaurar</p></div><span class="tool-lock">03</span></div>
-          <div class="tool-card"><span class="tool-icon">▧</span><div><strong>Recortar e ajustar</strong><p>Enquadramento e proporções</p></div><span class="tool-lock">04</span></div>
-          <div class="export-area"><div class="export-title">EXPORTAR</div><button id="exportButton" class="button button-export" type="button" disabled>Baixar imagem <span>↓</span></button><p id="exportNote" class="export-note">Carregue uma imagem para habilitar a exportação.</p></div>
+          <div class="tool-card tool-card-active"><span class="tool-icon">✦</span><div><strong>Remoção com IA</strong><p>Segmentação local no navegador</p></div><span class="tool-state">Próxima etapa</span></div>
+          <a class="lab-entry" href="./isnet-lab.html">Abrir laboratório experimental ISNet ↗</a>
+
+          <div class="tool-section">
+            <p class="tool-section-title">FUNDO</p>
+            <div class="swatches" role="group" aria-label="Fundo da imagem">
+              <button class="swatch swatch-checker selected" type="button" data-bg="transparent" aria-pressed="true" title="Transparente"><span class="sr-only">Transparente</span></button>
+              <button class="swatch" type="button" data-bg="#ffffff" style="--swatch:#ffffff" aria-pressed="false" title="Branco"><span class="sr-only">Branco</span></button>
+              <button class="swatch" type="button" data-bg="#000000" style="--swatch:#000000" aria-pressed="false" title="Preto"><span class="sr-only">Preto</span></button>
+              <button class="swatch" type="button" data-bg="#101713" style="--swatch:#101713" aria-pressed="false" title="Verde escuro"><span class="sr-only">Verde escuro</span></button>
+              <button class="swatch" type="button" data-bg="gradient:sunset" style="--swatch:linear-gradient(135deg,#ff9a56,#ff6b95)" aria-pressed="false" title="Pôr do sol"><span class="sr-only">Pôr do sol</span></button>
+              <button class="swatch" type="button" data-bg="gradient:ocean" style="--swatch:linear-gradient(135deg,#43cea2,#185a9d)" aria-pressed="false" title="Oceano"><span class="sr-only">Oceano</span></button>
+              <button class="swatch" type="button" data-bg="gradient:violet" style="--swatch:linear-gradient(135deg,#8e2de2,#4a00e0)" aria-pressed="false" title="Violeta"><span class="sr-only">Violeta</span></button>
+              <label class="swatch swatch-custom" title="Cor personalizada">
+                <span class="sr-only">Cor personalizada</span>
+                <input id="bgCustom" type="color" value="#59c77a" aria-label="Cor de fundo personalizada">
+              </label>
+            </div>
+            <p class="tool-hint">O fundo aparece na pré-visualização e na exportação.</p>
+          </div>
+
+          <div class="tool-section">
+            <p class="tool-section-title">AJUSTES</p>
+            <div class="slider-row">
+              <label for="brightnessRange">Brilho</label>
+              <input id="brightnessRange" type="range" min="0" max="200" value="100" step="1">
+              <span id="brightnessValue" class="slider-value">100%</span>
+            </div>
+            <div class="slider-row">
+              <label for="contrastRange">Contraste</label>
+              <input id="contrastRange" type="range" min="0" max="200" value="100" step="1">
+              <span id="contrastValue" class="slider-value">100%</span>
+            </div>
+            <div class="slider-row">
+              <label for="saturationRange">Saturação</label>
+              <input id="saturationRange" type="range" min="0" max="200" value="100" step="1">
+              <span id="saturationValue" class="slider-value">100%</span>
+            </div>
+            <button id="resetAdjustments" class="text-button" type="button" disabled>Redefinir ajustes</button>
+          </div>
+
+          <div class="tool-section">
+            <p class="tool-section-title">RECORTE</p>
+            <div class="tool-card"><span class="tool-icon">✎</span><div><strong>Refinar recorte</strong><p>Pincéis para remover e restaurar</p></div><span class="tool-lock">03</span></div>
+            <div class="tool-card"><span class="tool-icon">▧</span><div><strong>Recortar e ajustar</strong><p>Enquadramento e proporções</p></div><span class="tool-lock">04</span></div>
+          </div>
+
+          <div class="export-area">
+            <div class="export-title">EXPORTAR</div>
+            <div class="segmented" role="group" aria-label="Formato de exportação">
+              <button id="formatPng" class="segmented-button selected" type="button" aria-pressed="true">PNG</button>
+              <button id="formatJpg" class="segmented-button" type="button" aria-pressed="false">JPG</button>
+            </div>
+            <label class="export-size" for="exportSize">Tamanho
+              <select id="exportSize">
+                <option value="1" selected>Original (100%)</option>
+                <option value="0.5">Metade (50%)</option>
+                <option value="0.25">Um quarto (25%)</option>
+              </select>
+            </label>
+            <button id="exportButton" class="button button-export" type="button" disabled>Baixar imagem <span>↓</span></button>
+            <button id="copyButton" class="button button-secondary" type="button" disabled>Copiar PNG para a área de transferência</button>
+            <p id="exportNote" class="export-note">Carregue uma imagem para habilitar a exportação.</p>
+          </div>
         </aside>
       </div>
     </section>
