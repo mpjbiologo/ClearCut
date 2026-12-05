@@ -5,7 +5,8 @@
 - **Remover fragmentos soltos:** depois da remoção, a máscara passa por uma limpeza automática que mantém só o maior recorte e apaga pedaços de fundo desconectados (ex.: restos de letreiro e objetos soltos), além de preencher buracos fechados dentro do recorte. O alfa original dos pixels mantidos é preservado.
 - **Controle na aba Refinar:** a caixa "Remover fragmentos soltos" vem ligada por padrão; desmarcar volta à máscara original da IA (e apaga as edições do pincel, como o botão de redefinir). Trocar a limpeza pode ser desfeito com Desfazer.
 - **Limite conhecido:** fragmentos que tocam o recorte principal não são removidos pela limpeza — nesses casos, use o pincel ou suba o "Limite da máscara". O ISNet foi treinado em fotos; desenhos e fundos cheios de objetos são os casos mais difíceis para ele.
-- Testes: novo teste automatizado de limpeza com 11 verificações (ilhas, buraco, liga/desliga e desfazer); os 22 testes de fumaça continuam passando.
+- **Correção (validação com o modelo real):** a limpeza detectava fragmentos só a partir de alfa 128, e o modelo devolve os restos de fundo semitransparentes — o núcleo era apagado, mas o contorno ficava como fantasma. O corte de detecção baixou para 32, então o fragmento inteiro (núcleo e contorno) é apagado.
+- Testes: novo teste automatizado de limpeza com 13 verificações (ilhas, buraco, fragmento semitransparente, liga/desliga e desfazer); os 22 testes de fumaça continuam passando.
 
 ## 2026-12-05 — Remoção de fundo com IA no editor principal
 

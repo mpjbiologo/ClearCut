@@ -263,9 +263,13 @@
   // Limpeza da máscara: mantém o maior componente conexo (a pessoa ou o objeto
   // principal) e os componentes com pelo menos 5% da área dele; apaga fragmentos
   // soltos de fundo e preenche buracos fechados dentro do recorte. Preserva o
-  // alfa original dos pixels mantidos e só zera os fragmentos removidos.
+  // alfa original dos pixels mantidos e zera por completo os fragmentos removidos.
   // O modelo ISNet foi treinado em fotos; em desenhos e imagens com fundo cheio
   // de objetos ele costuma deixar pedaços soltos — é o que esta limpeza corrige.
+  // O corte de detecção é baixo (32) de propósito: o modelo devolve os restos
+  // de fundo semitransparentes (alfa entre 30 e 127), e com o corte em 128 só o
+  // núcleo do fragmento era apagado, sobrando o contorno como fantasma.
+  const CLEANUP_ALPHA_MIN = 32;
   function cleanMask(alpha, w, h) {
     const n = w * h;
     const out = new Uint8ClampedArray(alpha);
@@ -287,7 +291,7 @@
       const row = y * w;
       for (let x = 0; x < w; x++) {
         const i = row + x;
-        if (alpha[i] < 128) continue;
+        if (alpha[i] < CLEANUP_ALPHA_MIN) continue;
         const left = x > 0 ? labels[i - 1] : 0;
         const up = y > 0 ? labels[i - w] : 0;
         if (!left && !up) {
