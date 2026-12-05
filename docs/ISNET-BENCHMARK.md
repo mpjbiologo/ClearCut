@@ -1,6 +1,19 @@
 # Laboratório ISNet int8 — protocolo de validação
 
-Status: protótipo experimental, não aprovado para integração definitiva.
+Status: integrado ao editor principal em 2026-12-05 (PR #13). Os portões abaixo registram o que foi validado e o que segue aberto — a integração não significa que todos foram concluídos.
+
+Portões concluídos na integração:
+- Execução em Worker sem bloquear a interface.
+- Pré-processamento com preservação de proporção (letterbox 1024 × 1024 com preenchimento cinza) — o documento antigo descrevia o protótipo inicial sem essa preservação; o código do laboratório já a implementa.
+- CORS e revisão imutável verificados para os arquivos do modelo (`cda7d26`) e do runtime (ONNX Runtime Web 1.22.0 via jsDelivr).
+- Download sob demanda com progresso e comportamento de falha definido (a imagem original é mantida e o erro é informado).
+- Licença Apache-2.0 do modelo registrada; nenhuma imagem do usuário é transmitida.
+
+Portões que seguem abertos:
+- [ ] Hash SHA-256 dos três fragmentos publicado e validado em tempo de execução.
+- [ ] Cache persistente dos pesos (hoje o modelo é baixado de novo a cada visita) e comportamento offline.
+- [ ] Matriz de qualidade completa (pessoas, cabelo, animais, produtos, vidro, fundos complexos) com amostras de referência.
+- [ ] Testes de desempenho e memória em Chrome, Edge e Firefox, desktop e dispositivos móveis com pouca RAM.
 
 ## Modelo e dependências
 
@@ -69,4 +82,4 @@ Avaliar contorno, objetos apagados, fundo residual, halos, suavidade e transpar�
 - [ ] Nenhuma imagem do usuário transmitida.
 - [ ] Aprovação manual dos resultados e documentação dos limites.
 
-Não habilitar a remoção de fundo no editor principal enquanto os portões acima não forem concluídos.
+Não habilitar a remoção de fundo no editor principal enquanto os portões acima não forem concluídos — nota de 2026-12-05: a integração foi feita com os portões abertos listados no início deste documento, por decisão do mantenedor, com as limitações registradas no README e neste arquivo. Os portões abertos continuam valendo como trabalho pendente.
