@@ -13,6 +13,7 @@
   const maskThresholdRange = $("maskThresholdRange"), maskThresholdValue = $("maskThresholdValue");
   const edgeSoftnessRange = $("edgeSoftnessRange"), edgeSoftnessValue = $("edgeSoftnessValue");
   const undoMask = $("undoMask"), redoMask = $("redoMask"), resetMaskButton = $("resetMaskButton");
+  const cleanupToggle = $("cleanupToggle");
 
   const GRADIENTS = {
     sunset: { angle: 135, stops: [[0, "#ff9a56"], [1, "#ff6b95"]] },
@@ -33,7 +34,7 @@
 
   // ---------- remoção de fundo com IA (ISNet) ----------
   let aiWorker = null, aiBusy = false, aiProvider = null, aiRetriedWasm = false;
-  let maskAlpha = null, originalMaskAlpha = null, lastAlpha = null, inferenceRect = null;
+  let maskAlpha = null, originalMaskAlpha = null, rawMaskAlpha = null, lastAlpha = null, inferenceRect = null;
   let undoStack = [], redoStack = [];
   let brushTool = "remove", brushDrawing = false, brushLastPoint = null, brushStrokeChanged = false;
   let brushCursor = null, brushCursorPosition = null;
@@ -166,6 +167,7 @@
 
   function syncRefineControls() {
     tabRefinar.disabled = !maskAlpha;
+    cleanupToggle.disabled = !maskAlpha;
     undoMask.disabled = !undoStack.length;
     redoMask.disabled = !redoStack.length;
     resetMaskButton.disabled = !lastAlpha;
@@ -258,6 +260,95 @@
     runAi(("gpu" in navigator) ? "webgpu" : "wasm");
   }
 
+  // Limpeza da máscara: mantém o maior componente conexo (a pessoa ou o objeto
+  // principal) e os componentes com pelo menos 5% da área dele; apaga fragmentos
+  // soltos de fundo e preenche buracos fechados dentro do recorte. Preserva o
+  // alfa original dos pixels mantidos e zera por completo os fragmentos removidos.
+  // O modelo ISNet foi treinado em fotos; em desenhos e imagens com fundo cheio
+  // de objetos ele costuma deixar pedaços soltos — é o que esta limpeza corrige.
+  // O corte de detecção é baixo (32) de propósito: o modelo devolve os restos
+  // de fundo semitransparentes (alfa entre 30 e 127), e com o corte em 128 só o
+  // núcleo do fragmento era apagado, sobrando o contorno como fantasma.
+  const CLEANUP_ALPHA_MIN = 32;
+  function cleanMask(alpha, w, h) {
+    const n = w * h;
+    const out = new Uint8ClampedArray(alpha);
+    const labels = new Int32Array(n);
+    const parent = [0]; // parent[0] = 0 (fundo); rótulos começam em 1
+    let nextLabel = 1;
+    const find = (x) => {
+      let root = x;
+      while (parent[root] !== root) root = parent[root];
+      while (parent[x] !== root) { const p = parent[x]; parent[x] = root; x = p; }
+      return root;
+    };
+    const union = (a, b) => {
+      const ra = find(a), rb = find(b);
+      if (ra !== rb) parent[Math.max(ra, rb)] = Math.min(ra, rb);
+    };
+    // Primeira passada: rótulos provisórios (vizinhos esquerda e acima).
+    for (let y = 0; y < h; y++) {
+      const row = y * w;
+      for (let x = 0; x < w; x++) {
+        const i = row + x;
+        if (alpha[i] < CLEANUP_ALPHA_MIN) continue;
+        const left = x > 0 ? labels[i - 1] : 0;
+        const up = y > 0 ? labels[i - w] : 0;
+        if (!left && !up) {
+          parent.push(nextLabel);
+          labels[i] = nextLabel++;
+        } else if (left && up) {
+          labels[i] = Math.min(left, up);
+          if (left !== up) union(left, up);
+        } else {
+          labels[i] = left || up;
+        }
+      }
+    }
+    // Segunda passada: resolve as raízes e conta a área de cada componente.
+    const sizes = new Map();
+    for (let i = 0; i < n; i++) {
+      if (!labels[i]) continue;
+      const root = find(labels[i]);
+      labels[i] = root;
+      sizes.set(root, (sizes.get(root) || 0) + 1);
+    }
+    if (!sizes.size) return out;
+    let largest = 0;
+    for (const s of sizes.values()) if (s > largest) largest = s;
+    const keepMin = Math.max(1, Math.floor(largest * 0.05));
+    const keep = new Set();
+    for (const [root, s] of sizes) if (s >= keepMin) keep.add(root);
+    const isKept = (i) => labels[i] !== 0 && keep.has(labels[i]);
+    // Apaga os fragmentos soltos.
+    for (let i = 0; i < n; i++) if (labels[i] && !keep.has(labels[i])) out[i] = 0;
+    // Preenche buracos: inunda o fundo a partir das bordas; o que não for
+    // alcançado é um buraco fechado dentro do recorte e vira opaco.
+    const seen = new Uint8Array(n);
+    const stack = [];
+    const pushIfBg = (i) => { if (!seen[i] && !isKept(i)) { seen[i] = 1; stack.push(i); } };
+    for (let x = 0; x < w; x++) { pushIfBg(x); pushIfBg((h - 1) * w + x); }
+    for (let y = 0; y < h; y++) { pushIfBg(y * w); pushIfBg(y * w + w - 1); }
+    while (stack.length) {
+      const i = stack.pop();
+      const x = i % w, y = (i / w) | 0;
+      if (x > 0) pushIfBg(i - 1);
+      if (x < w - 1) pushIfBg(i + 1);
+      if (y > 0) pushIfBg(i - w);
+      if (y < h - 1) pushIfBg(i + w);
+    }
+    for (let i = 0; i < n; i++) if (!seen[i] && !isKept(i)) out[i] = 255;
+    return out;
+  }
+
+  // Máscara base gerada pela IA: com a limpeza ligada, usa a máscara limpa;
+  // desligada, usa a máscara original do modelo, sem alterações.
+  function baseMaskAlpha() {
+    if (!rawMaskAlpha) return null;
+    if (!cleanupToggle.checked) return rawMaskAlpha.slice();
+    return cleanMask(rawMaskAlpha, currentImage.naturalWidth, currentImage.naturalHeight);
+  }
+
   // Reescala a máscara de 1024 × 1024 para a resolução nativa da imagem.
   function createNativeMask() {
     const w = currentImage.naturalWidth, h = currentImage.naturalHeight;
@@ -279,14 +370,15 @@
     const r = inferenceRect || { x: 0, y: 0, width: 1024, height: 1024 };
     s.drawImage(tmp, r.x, r.y, r.width, r.height, 0, 0, w, h);
     const pixels = s.getImageData(0, 0, w, h).data;
-    maskAlpha = new Uint8ClampedArray(w * h);
-    for (let i = 0; i < maskAlpha.length; i++) maskAlpha[i] = pixels[i * 4 + 3];
+    rawMaskAlpha = new Uint8ClampedArray(w * h);
+    for (let i = 0; i < rawMaskAlpha.length; i++) rawMaskAlpha[i] = pixels[i * 4 + 3];
+    maskAlpha = baseMaskAlpha();
     originalMaskAlpha = maskAlpha.slice();
     undoStack = []; redoStack = [];
   }
 
   function clearMaskState() {
-    maskAlpha = null; originalMaskAlpha = null; lastAlpha = null; inferenceRect = null;
+    maskAlpha = null; originalMaskAlpha = null; rawMaskAlpha = null; lastAlpha = null; inferenceRect = null;
     undoStack = []; redoStack = [];
     restoreOriginalButton.hidden = true;
     aiProgress.hidden = true;
@@ -458,6 +550,17 @@
   edgeSoftnessRange.addEventListener("input", () => {
     edgeSoftnessValue.textContent = edgeSoftnessRange.value + " px";
     if (maskAlpha) renderPreview();
+  });
+  cleanupToggle.addEventListener("change", () => {
+    if (!rawMaskAlpha) return;
+    saveUndo(); // trocar a limpeza apaga as edições do pincel, como redefinir
+    maskAlpha = baseMaskAlpha();
+    originalMaskAlpha = maskAlpha.slice();
+    applyPreview();
+    syncRefineControls();
+    announce(cleanupToggle.checked
+      ? "Fragmentos soltos removidos da máscara."
+      : "Máscara original da IA restaurada. As edições do pincel foram apagadas.");
   });
   undoMask.addEventListener("click", undoMaskEdit);
   redoMask.addEventListener("click", redoMaskEdit);

@@ -27,10 +27,10 @@ Já estão sendo preparados:
 - Estrutura PWA e cache do shell da aplicação.
 - Laboratório experimental ISNet int8 para comparar WASM e WebGPU.
 - Remoção de fundo com IA no editor principal (botão "Remover fundo com IA"), com WebGPU quando disponível e fallback automático para WASM, executada em Web Worker sem bloquear a interface.
-- Refinamento do recorte com pincel (remover/restaurar), desfazer/refazer, limite da máscara e suavização da borda.
+- Refinamento do recorte com pincel (remover/restaurar), desfazer/refazer, limite da máscara e suavização da borda, além de limpeza automática que apaga fragmentos soltos de fundo e preenche buracos no recorte.
 - Coleta de tempo de download, criação da sessão, inferência e estimativa de memória.\n- Checklist de avaliação visual e protocolo documentado antes da integração definitiva.
 
-**Atenção:** a remoção por IA baixa o modelo ISNet (~44 MB, licença Apache-2.0) na primeira vez, a partir do Hugging Face, e o runtime ONNX a partir do jsDelivr; sem rede na primeira execução, a remoção falha e a imagem original é mantida. O modelo não fica guardado entre visitas (baixa de novo a cada sessão) e não há validação de hash dos pesos em tempo de execução. A qualidade varia por imagem: cabelo, vidro e fundos complexos podem precisar do pincel de refinamento. O laboratório ISNet continua disponível para comparar WASM e WebGPU e registrar métricas. A interface principal não simulará uma remoção que ainda não ocorreu.
+**Atenção:** a remoção por IA baixa o modelo ISNet (~44 MB, licença Apache-2.0) na primeira vez, a partir do Hugging Face, e o runtime ONNX a partir do jsDelivr; sem rede na primeira execução, a remoção falha e a imagem original é mantida. O modelo não fica guardado entre visitas (baixa de novo a cada sessão) e não há validação de hash dos pesos em tempo de execução. A qualidade varia por imagem: cabelo, vidro e fundos complexos podem precisar do pincel de refinamento — e fragmentos de fundo que tocam o recorte principal não são apagados pela limpeza automática. O laboratório ISNet continua disponível para comparar WASM e WebGPU e registrar métricas. A interface principal não simulará uma remoção que ainda não ocorreu.
 
 ## Tecnologias planejadas
 

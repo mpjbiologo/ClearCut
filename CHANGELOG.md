@@ -1,5 +1,14 @@
 # Histórico de mudanças
 
+## 2026-12-05 — Limpeza automática da máscara da IA
+
+- **Remover fragmentos soltos:** depois da remoção, a máscara passa por uma limpeza automática que mantém só o maior recorte e apaga pedaços de fundo desconectados (ex.: restos de letreiro e objetos soltos), além de preencher buracos fechados dentro do recorte. O alfa original dos pixels mantidos é preservado.
+- **Controle na aba Refinar:** a caixa "Remover fragmentos soltos" vem ligada por padrão; desmarcar volta à máscara original da IA (e apaga as edições do pincel, como o botão de redefinir). Trocar a limpeza pode ser desfeito com Desfazer.
+- **Limite conhecido:** fragmentos que tocam o recorte principal não são removidos pela limpeza — nesses casos, use o pincel ou suba o "Limite da máscara". O ISNet foi treinado em fotos; desenhos e fundos cheios de objetos são os casos mais difíceis para ele.
+- **Correção (validação com o modelo real):** a limpeza detectava fragmentos só a partir de alfa 128, e o modelo devolve os restos de fundo semitransparentes — o núcleo era apagado, mas o contorno ficava como fantasma. O corte de detecção baixou para 32, então o fragmento inteiro (núcleo e contorno) é apagado.
+- **Resultado da validação no desenho do Marcos (2 rodadas, modelo real):** a limpeza NÃO removeu os restos do fundo nessa imagem — o letreiro, as bolas e os pedacinhos perto da orelha continuam visíveis, fracos e semitransparentes, mesmo com o corte em 32. O modelo devolve esses restos com alfa muito baixo e contorno suave, sem uma fronteira limpa para o corte separar. A limpeza ajuda em fotos, onde os fragmentos saem sólidos e desconectados, mas o recorte de desenhos com fundo cheio de objetos segue limitado pelo modelo ISNet. Próximo passo possível: testar outro modelo (BiRefNet).
+- Testes: novo teste automatizado de limpeza com 13 verificações (ilhas, buraco, fragmento semitransparente, liga/desliga e desfazer); os 22 testes de fumaça continuam passando.
+
 ## 2026-12-05 — Remoção de fundo com IA no editor principal
 
 - **Remoção com IA (etapa 01 no editor):** o botão "Remover fundo com IA" executa o modelo ISNet int8 (~44 MB, baixado na primeira vez) em Web Worker, com WebGPU quando disponível e fallback automático para WASM. A máscara é aplicada na pré-visualização, no fundo escolhido e na exportação.
