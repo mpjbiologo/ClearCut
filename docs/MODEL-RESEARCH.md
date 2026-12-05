@@ -50,6 +50,10 @@ ISNet int8 para navegador: https://huggingface.co/chenjindu/isnet-web
 
 BiRefNet Lite Web é o candidato principal para um primeiro protótipo, não uma integração aprovada para produção ainda. Antes de habilitar o botão de remoção no editor principal, validar carregamento, CORS, integridade SHA-256, memória, tempo de inferência e resultado real em Chrome/Edge, Firefox e Safari. A qualidade precisa ser testada com pessoas, cabelo, animais, produtos, objetos translúcidos e fundos complexos.
 
+## Integração realizada em 2026-12-05
+
+O motor integrado ao editor principal foi o **ISNet int8** (chenjindu/isnet-web, revisão `cda7d26`, ~44 MB, Apache-2.0), e não o BiRefNet Lite: ele já estava validado no laboratório isolado, é menos da metade do tamanho e usa entrada de 1024 × 1024. A integração reaproveita o mesmo worker (`isnet-worker.js`) e o mesmo protocolo de mensagens do laboratório, com WebGPU quando disponível e fallback automático para WASM. Os portões que seguem abertos (hash SHA-256 em tempo de execução, cache persistente, matriz de qualidade completa e testes de memória em dispositivos com pouca RAM) estão registrados em `docs/ISNET-BENCHMARK.md` e no README. O BiRefNet Lite permanece como alternativa documentada para comparação futura.
+
 ## Referências
 
 - Modelo BiRefNet Lite Web e licença: https://huggingface.co/clevr-tools/birefnet-lite-web

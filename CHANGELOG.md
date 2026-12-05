@@ -1,5 +1,14 @@
 # Histórico de mudanças
 
+## 2026-12-05 — Remoção de fundo com IA no editor principal
+
+- **Remoção com IA (etapa 01 no editor):** o botão "Remover fundo com IA" executa o modelo ISNet int8 (~44 MB, baixado na primeira vez) em Web Worker, com WebGPU quando disponível e fallback automático para WASM. A máscara é aplicada na pré-visualização, no fundo escolhido e na exportação.
+- **Refinar recorte (etapa 03 no editor):** nova aba Refinar, habilitada após a remoção, com pincel para apagar ou restaurar áreas, tamanho do pincel, limite da máscara, suavização da borda, desfazer/refazer (também por Ctrl/Cmd+Z) e redefinição da máscara gerada pela IA.
+- **Restaurar original:** a imagem original pode ser restaurada a qualquer momento, descartando a máscara.
+- **Segurança:** se o modelo ou a inferência falhar, a imagem original é mantida e a interface informa o erro; nada é exportado como recorte falso. O modelo não fica guardado entre visitas e não há validação de hash dos pesos em tempo de execução (ver `docs/ISNET-BENCHMARK.md`).
+- **Correção:** a tentativa de fallback para WASM após falha do WebGPU travava com o botão desabilitado; a nova tentativa agora é liberada corretamente (defeito encontrado pelos testes automatizados).
+- Testes automatizados de fumaça ampliados para 22 verificações, cobrindo remoção, exportação com máscara, pincel, desfazer e o caminho de falha.
+
 ## 2026-12-05 — Fundo, ajustes, zoom e exportação em PNG/JPG
 
 - **Trocar fundo (etapa 02 concluída):** transparente, branco, preto, verde escuro, três gradientes prontos e cor personalizada. O fundo aparece na pré-visualização e é aplicado na exportação.

@@ -41,7 +41,7 @@
               <button id="chooseButton" class="button button-primary" type="button">Selecionar imagem</button>
               <p class="file-hint">JPG, PNG, WebP ou AVIF · A imagem não é enviada</p>
             </div>
-            <img id="sourcePreview" class="source-preview hidden" alt="Pré-visualização da imagem selecionada">
+            <canvas id="sourcePreview" class="source-preview hidden" aria-label="Pré-visualização da imagem selecionada"></canvas>
           </div>
           <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp,image/avif" hidden>
           <div class="preview-footer"><span id="fileName" class="muted">Nenhum arquivo carregado</span><button id="clearButton" class="text-button" type="button" disabled>Limpar imagem</button></div>
@@ -54,12 +54,18 @@
         </section>
         <aside class="tools-panel">
           <div class="panel-heading"><span>FERRAMENTAS</span><span class="coming-tag">EM DESENVOLVIMENTO</span></div>
-          <div class="tool-card tool-card-active"><span class="tool-icon">✦</span><div><strong>Remoção com IA</strong><p>Segmentação local no navegador</p></div><span class="tool-state">Próxima etapa</span></div>
+          <div class="ai-action">
+            <button id="removeBackgroundButton" class="button button-ai" type="button" disabled>✦ Remover fundo com IA</button>
+            <div id="aiProgress" class="ai-progress" hidden><span id="aiProgressBar"></span></div>
+            <p id="aiStatus" class="ai-status">Segmentação local no navegador (modelo ISNet, ~44 MB na primeira vez).</p>
+            <button id="restoreOriginalButton" class="text-button" type="button" hidden>Restaurar imagem original</button>
+          </div>
           <a class="lab-entry" href="./isnet-lab.html">Abrir laboratório experimental ISNet ↗</a>
 
           <div class="tabs" role="tablist" aria-label="Ferramentas">
             <button id="tabFundo" class="tab selected" type="button" role="tab" aria-selected="true" aria-controls="panelFundo">Fundo</button>
             <button id="tabAjustes" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panelAjustes">Ajustes</button>
+            <button id="tabRefinar" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panelRefinar" disabled>Refinar</button>
             <button id="tabExportar" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panelExportar">Exportar</button>
           </div>
 
@@ -99,6 +105,34 @@
             <button id="resetAdjustments" class="text-button" type="button" disabled>Redefinir ajustes</button>
           </div>
 
+          <div id="panelRefinar" class="tab-panel hidden" role="tabpanel" aria-labelledby="tabRefinar">
+            <div class="segmented" role="group" aria-label="Ferramenta do pincel">
+              <button id="brushRemove" class="segmented-button selected" type="button" aria-pressed="true">Remover</button>
+              <button id="brushRestore" class="segmented-button" type="button" aria-pressed="false">Restaurar</button>
+            </div>
+            <div class="slider-row">
+              <label for="brushSizeRange">Pincel</label>
+              <input id="brushSizeRange" type="range" min="2" max="240" value="40" step="1">
+              <span id="brushSizeValue" class="slider-value">40 px</span>
+            </div>
+            <div class="slider-row">
+              <label for="maskThresholdRange">Limite da máscara</label>
+              <input id="maskThresholdRange" type="range" min="0" max="90" value="0" step="1">
+              <span id="maskThresholdValue" class="slider-value">0</span>
+            </div>
+            <div class="slider-row">
+              <label for="edgeSoftnessRange">Suavizar borda</label>
+              <input id="edgeSoftnessRange" type="range" min="0" max="12" value="0" step="1">
+              <span id="edgeSoftnessValue" class="slider-value">0 px</span>
+            </div>
+            <div class="refine-actions">
+              <button id="undoMask" class="button button-secondary" type="button" disabled>↶ Desfazer</button>
+              <button id="redoMask" class="button button-secondary" type="button" disabled>↷ Refazer</button>
+            </div>
+            <button id="resetMaskButton" class="text-button" type="button" disabled>Redefinir máscara gerada pela IA</button>
+            <p class="tool-hint">Pinte sobre a imagem para apagar ou recuperar áreas do recorte.</p>
+          </div>
+
           <div id="panelExportar" class="tab-panel hidden" role="tabpanel" aria-labelledby="tabExportar">
             <div class="segmented" role="group" aria-label="Formato de exportação">
               <button id="formatPng" class="segmented-button selected" type="button" aria-pressed="true">PNG</button>
@@ -115,7 +149,7 @@
             <button id="copyButton" class="button button-secondary" type="button" disabled>Copiar PNG para a área de transferência</button>
             <p id="exportNote" class="export-note">Carregue uma imagem para habilitar a exportação.</p>
           </div>
-          <p class="coming-soon">Em breve: refinar recorte e recortar e ajustar.</p>
+          <p class="coming-soon">Em breve: recortar e ajustar.</p>
         </aside>
       </div>
     </section>

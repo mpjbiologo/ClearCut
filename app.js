@@ -6,6 +6,13 @@
   const exportButton = $("exportButton"), copyButton = $("copyButton"), statusMessage = $("statusMessage");
   const zoomOut = $("zoomOut"), zoomIn = $("zoomIn"), zoomFit = $("zoomFit"), zoomValue = $("zoomValue");
   const resetAdjustments = $("resetAdjustments"), bgCustom = $("bgCustom");
+  const removeBackgroundButton = $("removeBackgroundButton"), restoreOriginalButton = $("restoreOriginalButton");
+  const aiStatus = $("aiStatus"), aiProgress = $("aiProgress"), aiProgressBar = $("aiProgressBar");
+  const tabRefinar = $("tabRefinar"), brushRemove = $("brushRemove"), brushRestore = $("brushRestore");
+  const brushSizeRange = $("brushSizeRange"), brushSizeValue = $("brushSizeValue");
+  const maskThresholdRange = $("maskThresholdRange"), maskThresholdValue = $("maskThresholdValue");
+  const edgeSoftnessRange = $("edgeSoftnessRange"), edgeSoftnessValue = $("edgeSoftnessValue");
+  const undoMask = $("undoMask"), redoMask = $("redoMask"), resetMaskButton = $("resetMaskButton");
 
   const GRADIENTS = {
     sunset: { angle: 135, stops: [[0, "#ff9a56"], [1, "#ff6b95"]] },
@@ -14,6 +21,8 @@
   };
   const DEFAULT_ADJUSTMENTS = { brightness: 100, contrast: 100, saturation: 100 };
   const ZOOM_MIN = 0.5, ZOOM_MAX = 2, ZOOM_STEP = 0.25;
+  const AI_STATUS_DEFAULT = "Segmentação local no navegador (modelo ISNet, ~44 MB na primeira vez).";
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
   let currentFile = null, currentUrl = null, currentImage = null;
   let background = { kind: "transparent", value: null }; // transparent | color | gradient
@@ -22,6 +31,13 @@
   let exportFormat = "png"; // png | jpg
   let exportScale = 1;
 
+  // ---------- remoção de fundo com IA (ISNet) ----------
+  let aiWorker = null, aiBusy = false, aiProvider = null, aiRetriedWasm = false;
+  let maskAlpha = null, originalMaskAlpha = null, lastAlpha = null, inferenceRect = null;
+  let undoStack = [], redoStack = [];
+  let brushTool = "remove", brushDrawing = false, brushLastPoint = null, brushStrokeChanged = false;
+  let brushCursor = null, brushCursorPosition = null;
+
   const announce = (message) => { statusMessage.textContent = message; };
   const openPicker = () => fileInput.click();
   const baseName = () => (currentFile?.name || "imagem").replace(/\.[^.]+$/, "") || "imagem";
@@ -29,6 +45,7 @@
     `brightness(${adjustments.brightness}%) contrast(${adjustments.contrast}%) saturate(${adjustments.saturation}%)`;
   const adjustmentsChanged = () =>
     adjustments.brightness !== 100 || adjustments.contrast !== 100 || adjustments.saturation !== 100;
+  const isRefineTabActive = () => !tabRefinar.disabled && tabRefinar.classList.contains("selected");
 
   // ---------- pré-visualização ----------
 
@@ -50,8 +67,71 @@
     dropZone.style.backgroundColor = gradient.stops[gradient.stops.length - 1][1];
   }
 
+  function applyAdjustments(context) {
+    context.filter = adjustmentsChanged() ? filterString() : "none";
+  }
+
+  // Máscara processada (limite + suavização) em resolução nativa.
+  function processedMask() {
+    const w = currentImage.naturalWidth, h = currentImage.naturalHeight;
+    const threshold = Number(maskThresholdRange.value);
+    const canvas = document.createElement("canvas");
+    canvas.width = w; canvas.height = h;
+    const context = canvas.getContext("2d");
+    const data = context.createImageData(w, h);
+    for (let i = 0; i < maskAlpha.length; i++) {
+      let a = maskAlpha[i];
+      if (threshold) a = clamp((a - threshold * 2.55) / (255 - threshold * 2.55) * 255, 0, 255);
+      data.data[i * 4] = data.data[i * 4 + 1] = data.data[i * 4 + 2] = 255;
+      data.data[i * 4 + 3] = Math.round(a);
+    }
+    context.putImageData(data, 0, 0);
+    const soft = Number(edgeSoftnessRange.value);
+    if (soft > 0) {
+      const blurred = document.createElement("canvas");
+      blurred.width = w; blurred.height = h;
+      const b = blurred.getContext("2d");
+      b.filter = `blur(${soft}px)`;
+      b.drawImage(canvas, 0, 0);
+      return blurred;
+    }
+    return canvas;
+  }
+
+  // Recorte (imagem + máscara, com transparência) num canvas novo.
+  function drawCutout(target) {
+    const w = currentImage.naturalWidth, h = currentImage.naturalHeight;
+    target.width = w; target.height = h;
+    const context = target.getContext("2d");
+    context.clearRect(0, 0, w, h);
+    applyAdjustments(context);
+    context.drawImage(currentImage, 0, 0, w, h);
+    context.filter = "none";
+    context.globalCompositeOperation = "destination-in";
+    context.drawImage(processedMask(), 0, 0);
+    context.globalCompositeOperation = "source-over";
+  }
+
+  function renderPreview() {
+    if (!currentImage) return;
+    const w = currentImage.naturalWidth, h = currentImage.naturalHeight;
+    if (preview.width !== w) preview.width = w;
+    if (preview.height !== h) preview.height = h;
+    const context = preview.getContext("2d");
+    context.clearRect(0, 0, w, h);
+    if (maskAlpha) {
+      const cutout = document.createElement("canvas");
+      drawCutout(cutout);
+      context.drawImage(cutout, 0, 0);
+    } else {
+      applyAdjustments(context);
+      context.drawImage(currentImage, 0, 0, w, h);
+      context.filter = "none";
+    }
+  }
+
   function applyPreview() {
-    preview.style.filter = adjustmentsChanged() ? filterString() : "";
+    renderPreview();
     preview.style.transform = zoom === 1 ? "" : `scale(${zoom})`;
     zoomValue.textContent = `${Math.round(zoom * 100)}%`;
     zoomOut.disabled = !currentImage || zoom <= ZOOM_MIN;
@@ -78,16 +158,343 @@
     applyBackground();
   }
 
+  // ---------- IA: worker e inferência ----------
+
+  function setAiControls() {
+    removeBackgroundButton.disabled = aiBusy || !currentImage;
+  }
+
+  function syncRefineControls() {
+    tabRefinar.disabled = !maskAlpha;
+    undoMask.disabled = !undoStack.length;
+    redoMask.disabled = !redoStack.length;
+    resetMaskButton.disabled = !lastAlpha;
+  }
+
+  function initAiWorker() {
+    if (aiWorker) return aiWorker;
+    aiWorker = new Worker("./isnet-worker.js");
+    aiWorker.onmessage = onAiWorkerMessage;
+    aiWorker.onerror = (e) => aiFail("Falha ao iniciar o motor de IA: " + (e.message || "erro no worker"));
+    return aiWorker;
+  }
+
+  function aiFail(message) {
+    aiBusy = false;
+    setAiControls();
+    aiProgress.hidden = true;
+    aiProgressBar.style.width = "0%";
+    aiStatus.textContent = message;
+    announce(message + " A imagem original foi mantida.");
+    if (aiWorker) { aiWorker.terminate(); aiWorker = null; }
+  }
+
+  function onAiWorkerMessage(event) {
+    const d = event.data;
+    if (d.type === "download-progress") {
+      aiProgress.hidden = false;
+      aiProgressBar.style.width = Math.min(100, (d.loaded / d.total) * 100) + "%";
+      aiStatus.textContent = "Baixando modelo ISNet: " + (d.loaded / 1048576).toFixed(1) + " MB de ~44 MB…";
+    } else if (d.type === "model-ready") {
+      aiStatus.textContent = "Modelo baixado (" + (d.bytes / 1048576).toFixed(1) + " MB). Preparando sessão…";
+    } else if (d.type === "session-ready") {
+      aiStatus.textContent = "Sessão " + d.provider + " pronta (" + Math.round(d.sessionMs) + " ms). Segmentando…";
+    } else if (d.type === "result") {
+      lastAlpha = new Uint8ClampedArray(d.alpha);
+      createNativeMask();
+      aiBusy = false;
+      setAiControls();
+      aiProgress.hidden = true;
+      aiProgressBar.style.width = "0%";
+      aiStatus.textContent = "Fundo removido com " + d.provider + " em " + Math.round(d.inferenceMs) + " ms. Refine na aba Refinar.";
+      announce("Fundo removido. Use a aba Refinar para ajustar o recorte com o pincel.");
+      restoreOriginalButton.hidden = false;
+      syncRefineControls();
+      selectTab("tabRefinar");
+      applyPreview();
+    } else if (d.type === "error") {
+      if (aiProvider === "webgpu" && !aiRetriedWasm) {
+        aiRetriedWasm = true;
+        aiBusy = false; // libera a nova tentativa (runAi bloqueia enquanto aiBusy)
+        aiStatus.textContent = "WebGPU falhou; tentando WASM…";
+        runAi("wasm");
+        return;
+      }
+      aiFail("Falha na remoção (" + d.provider + "): " + d.message);
+    }
+  }
+
+  function runAi(provider) {
+    if (!currentImage || aiBusy) return;
+    aiBusy = true;
+    aiProvider = provider;
+    setAiControls();
+    aiProgress.hidden = false;
+    aiProgressBar.style.width = "0%";
+    aiStatus.textContent = "Preparando imagem para " + provider + "…";
+    const canvas = document.createElement("canvas");
+    canvas.width = 1024; canvas.height = 1024;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    const scale = Math.min(1024 / currentImage.naturalWidth, 1024 / currentImage.naturalHeight);
+    const dw = currentImage.naturalWidth * scale, dh = currentImage.naturalHeight * scale;
+    const ox = (1024 - dw) / 2, oy = (1024 - dh) / 2;
+    inferenceRect = { x: ox, y: oy, width: dw, height: dh };
+    context.fillStyle = "#808080";
+    context.fillRect(0, 0, 1024, 1024);
+    context.drawImage(currentImage, ox, oy, dw, dh);
+    const pixels = context.getImageData(0, 0, 1024, 1024).data;
+    const copy = pixels.slice();
+    try {
+      initAiWorker();
+      aiWorker.postMessage({ type: "run", provider, pixels: copy.buffer, width: 1024, height: 1024 }, [copy.buffer]);
+    } catch {
+      aiFail("Não foi possível iniciar o motor de IA neste navegador.");
+    }
+  }
+
+  function removeBackground() {
+    if (!currentImage || aiBusy) return;
+    aiRetriedWasm = false;
+    runAi(("gpu" in navigator) ? "webgpu" : "wasm");
+  }
+
+  // Reescala a máscara de 1024 × 1024 para a resolução nativa da imagem.
+  function createNativeMask() {
+    const w = currentImage.naturalWidth, h = currentImage.naturalHeight;
+    const tmp = document.createElement("canvas");
+    tmp.width = 1024; tmp.height = 1024;
+    const t = tmp.getContext("2d");
+    const data = t.createImageData(1024, 1024);
+    for (let i = 0; i < lastAlpha.length; i++) {
+      const p = i * 4;
+      data.data[p] = data.data[p + 1] = data.data[p + 2] = 255;
+      data.data[p + 3] = lastAlpha[i];
+    }
+    t.putImageData(data, 0, 0);
+    const scaled = document.createElement("canvas");
+    scaled.width = w; scaled.height = h;
+    const s = scaled.getContext("2d", { willReadFrequently: true });
+    s.imageSmoothingEnabled = true;
+    s.imageSmoothingQuality = "high";
+    const r = inferenceRect || { x: 0, y: 0, width: 1024, height: 1024 };
+    s.drawImage(tmp, r.x, r.y, r.width, r.height, 0, 0, w, h);
+    const pixels = s.getImageData(0, 0, w, h).data;
+    maskAlpha = new Uint8ClampedArray(w * h);
+    for (let i = 0; i < maskAlpha.length; i++) maskAlpha[i] = pixels[i * 4 + 3];
+    originalMaskAlpha = maskAlpha.slice();
+    undoStack = []; redoStack = [];
+  }
+
+  function clearMaskState() {
+    maskAlpha = null; originalMaskAlpha = null; lastAlpha = null; inferenceRect = null;
+    undoStack = []; redoStack = [];
+    restoreOriginalButton.hidden = true;
+    aiProgress.hidden = true;
+    aiProgressBar.style.width = "0%";
+    aiStatus.textContent = AI_STATUS_DEFAULT;
+    syncRefineControls();
+    if (tabRefinar.classList.contains("selected")) selectTab("tabFundo");
+  }
+
+  function restoreOriginal() {
+    if (!maskAlpha) return;
+    clearMaskState();
+    applyPreview();
+    announce("Imagem original restaurada.");
+  }
+
+  // ---------- IA: pincel de refinamento ----------
+
+  function saveUndo() {
+    if (!maskAlpha) return;
+    undoStack.push(maskAlpha.slice());
+    if (undoStack.length > 8) undoStack.shift();
+    redoStack = [];
+    syncRefineControls();
+  }
+
+  function restoreMask(arr) {
+    maskAlpha = arr.slice();
+    applyPreview();
+    syncRefineControls();
+  }
+
+  function undoMaskEdit() {
+    if (!undoStack.length) return;
+    redoStack.push(maskAlpha.slice());
+    restoreMask(undoStack.pop());
+  }
+
+  function redoMaskEdit() {
+    if (!redoStack.length) return;
+    undoStack.push(maskAlpha.slice());
+    restoreMask(redoStack.pop());
+  }
+
+  function pointFromEvent(e) {
+    const r = preview.getBoundingClientRect();
+    if (!r.width || !r.height) return { x: 0, y: 0 };
+    const sx = preview.width / r.width, sy = preview.height / r.height;
+    return {
+      x: clamp((e.clientX - r.left) * sx, 0, preview.width),
+      y: clamp((e.clientY - r.top) * sy, 0, preview.height),
+    };
+  }
+
+  function ensureBrushCursor() {
+    if (brushCursor) return;
+    brushCursor = document.createElement("div");
+    brushCursor.className = "brush-cursor";
+    brushCursor.setAttribute("aria-hidden", "true");
+    brushCursor.hidden = true;
+    document.body.appendChild(brushCursor);
+  }
+
+  function updateBrushCursor(e) {
+    ensureBrushCursor();
+    if (!isRefineTabActive() || !maskAlpha) { brushCursor.hidden = true; return; }
+    if (e) {
+      const r = preview.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) {
+        brushCursorPosition = null; brushCursor.hidden = true; return;
+      }
+      brushCursorPosition = { x: e.clientX, y: e.clientY };
+    }
+    if (!brushCursorPosition) { brushCursor.hidden = true; return; }
+    const r = preview.getBoundingClientRect();
+    const scaleX = r.width / preview.width, scaleY = r.height / preview.height;
+    const diameter = Number(brushSizeRange.value) * (scaleX + scaleY) / 2;
+    brushCursor.style.left = brushCursorPosition.x + "px";
+    brushCursor.style.top = brushCursorPosition.y + "px";
+    brushCursor.style.width = diameter + "px";
+    brushCursor.style.height = diameter + "px";
+    brushCursor.dataset.tool = brushTool;
+    brushCursor.hidden = false;
+  }
+
+  function dab(x, y) {
+    const size = Number(brushSizeRange.value), radius = size / 2;
+    const hard = 0.7, force = 1;
+    const w = currentImage.naturalWidth, h = currentImage.naturalHeight;
+    const minX = clamp(Math.floor(x - radius), 0, w - 1), maxX = clamp(Math.ceil(x + radius), 0, w - 1);
+    const minY = clamp(Math.floor(y - radius), 0, h - 1), maxY = clamp(Math.ceil(y + radius), 0, h - 1);
+    const target = brushTool === "restore" ? 255 : 0;
+    for (let py = minY; py <= maxY; py++) {
+      for (let px = minX; px <= maxX; px++) {
+        const dist = Math.hypot(px + 0.5 - x, py + 0.5 - y);
+        if (dist > radius) continue;
+        const t = dist / radius;
+        const edge = t <= hard ? 1 : hard >= 0.999 ? 1 : 1 - (t - hard) / (1 - hard);
+        const smooth = edge * edge * (3 - 2 * edge);
+        const amount = force * smooth;
+        const idx = py * w + px;
+        maskAlpha[idx] = Math.round(maskAlpha[idx] + (target - maskAlpha[idx]) * amount);
+      }
+    }
+  }
+
+  function strokeTo(p) {
+    if (!brushLastPoint) { dab(p.x, p.y); brushLastPoint = p; return; }
+    const dx = p.x - brushLastPoint.x, dy = p.y - brushLastPoint.y;
+    const dist = Math.hypot(dx, dy);
+    const step = Math.max(1, Number(brushSizeRange.value) * 0.18);
+    const n = Math.ceil(dist / step);
+    for (let i = 1; i <= n; i++) dab(brushLastPoint.x + (dx * i) / n, brushLastPoint.y + (dy * i) / n);
+    brushLastPoint = p;
+  }
+
+  function endStroke() {
+    if (!brushDrawing) return;
+    brushDrawing = false;
+    brushLastPoint = null;
+    if (brushStrokeChanged) applyPreview();
+    brushStrokeChanged = false;
+  }
+
+  preview.addEventListener("pointerdown", (e) => {
+    if (!maskAlpha || !isRefineTabActive() || (e.button !== 0 && e.pointerType === "mouse")) return;
+    e.preventDefault();
+    try { preview.setPointerCapture(e.pointerId); } catch { /* sem captura */ }
+    brushCursorPosition = { x: e.clientX, y: e.clientY };
+    saveUndo();
+    brushDrawing = true;
+    brushStrokeChanged = true;
+    brushLastPoint = null;
+    updateBrushCursor();
+    strokeTo(pointFromEvent(e));
+    renderPreview();
+  });
+  preview.addEventListener("pointermove", (e) => {
+    updateBrushCursor(e);
+    if (!brushDrawing) return;
+    strokeTo(pointFromEvent(e));
+    renderPreview();
+  });
+  preview.addEventListener("pointerleave", () => {
+    if (!brushDrawing) { brushCursorPosition = null; updateBrushCursor(); }
+  });
+  preview.addEventListener("pointerup", (e) => { endStroke(); updateBrushCursor(e); });
+  preview.addEventListener("pointercancel", endStroke);
+  preview.addEventListener("lostpointercapture", endStroke);
+
+  function setBrushTool(tool) {
+    brushTool = tool;
+    brushRemove.classList.toggle("selected", tool === "remove");
+    brushRestore.classList.toggle("selected", tool === "restore");
+    brushRemove.setAttribute("aria-pressed", String(tool === "remove"));
+    brushRestore.setAttribute("aria-pressed", String(tool === "restore"));
+    updateBrushCursor();
+  }
+  brushRemove.addEventListener("click", () => setBrushTool("remove"));
+  brushRestore.addEventListener("click", () => setBrushTool("restore"));
+  brushSizeRange.addEventListener("input", () => {
+    brushSizeValue.textContent = brushSizeRange.value + " px";
+    updateBrushCursor();
+  });
+  maskThresholdRange.addEventListener("input", () => {
+    maskThresholdValue.textContent = maskThresholdRange.value;
+    if (maskAlpha) renderPreview();
+  });
+  edgeSoftnessRange.addEventListener("input", () => {
+    edgeSoftnessValue.textContent = edgeSoftnessRange.value + " px";
+    if (maskAlpha) renderPreview();
+  });
+  undoMask.addEventListener("click", undoMaskEdit);
+  redoMask.addEventListener("click", redoMaskEdit);
+  resetMaskButton.addEventListener("click", () => {
+    if (!lastAlpha || !confirm("Restaurar a máscara original gerada pelo ISNet?")) return;
+    saveUndo();
+    maskAlpha = originalMaskAlpha.slice();
+    applyPreview();
+    syncRefineControls();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && brushCursor && !brushCursor.hidden) { brushCursor.hidden = true; return; }
+    const mod = e.ctrlKey || e.metaKey;
+    if (!mod || e.altKey || !maskAlpha) return;
+    const el = e.target, tag = el && el.tagName ? el.tagName.toLowerCase() : "";
+    const type = el && el.type ? el.type.toLowerCase() : "";
+    const textEntry = tag === "textarea"
+      || (tag === "input" && ["text", "search", "url", "email", "password", "tel"].includes(type))
+      || (el && el.isContentEditable);
+    if (textEntry) return;
+    const key = e.key.toLowerCase();
+    if (key === "z") { e.preventDefault(); if (e.shiftKey) redoMaskEdit(); else undoMaskEdit(); }
+    else if (key === "y") { e.preventDefault(); redoMaskEdit(); }
+  }, true);
+
   // ---------- carregar / limpar ----------
 
   function clearImage() {
     if (currentUrl) URL.revokeObjectURL(currentUrl);
     currentUrl = null; currentFile = null; currentImage = null;
-    preview.removeAttribute("src"); preview.classList.add("hidden"); emptyState.classList.remove("hidden");
-    preview.style.filter = ""; preview.style.transform = "";
+    clearMaskState();
+    preview.width = 0; preview.height = 0;
+    preview.classList.add("hidden"); emptyState.classList.remove("hidden");
+    preview.style.transform = "";
     $("imageDimensions").textContent = "Nenhuma imagem"; $("fileName").textContent = "Nenhum arquivo carregado";
     clearButton.disabled = true; exportButton.disabled = true; copyButton.disabled = true;
-    zoom = 1; applyPreview();
+    zoom = 1; applyPreview(); setAiControls();
     $("exportNote").textContent = "Carregue uma imagem para habilitar a exportação.";
     announce("Imagem removida da área de trabalho."); fileInput.value = "";
   }
@@ -100,11 +507,13 @@
     currentFile = file; currentUrl = URL.createObjectURL(file);
     const image = new Image();
     image.onload = () => {
-      currentImage = image; preview.src = currentUrl; preview.classList.remove("hidden"); emptyState.classList.add("hidden");
+      currentImage = image;
+      clearMaskState();
+      preview.classList.remove("hidden"); emptyState.classList.add("hidden");
       $("imageDimensions").textContent = image.naturalWidth + " × " + image.naturalHeight + " px";
       $("fileName").textContent = file.name; clearButton.disabled = false; exportButton.disabled = false; copyButton.disabled = false;
-      zoom = 1; applyPreview();
-      $("exportNote").textContent = "Exportação local com o fundo e os ajustes escolhidos. A remoção por IA será adicionada na próxima etapa.";
+      zoom = 1; applyPreview(); setAiControls();
+      $("exportNote").textContent = "Exportação local com o fundo, os ajustes e o recorte escolhidos.";
       announce("Imagem carregada localmente. Nenhum arquivo foi enviado.");
     };
     image.onerror = () => { URL.revokeObjectURL(currentUrl); currentUrl = null; currentFile = null; announce("Não foi possível abrir esta imagem."); };
@@ -140,8 +549,14 @@
     const context = canvas.getContext("2d");
     if (!context) return null;
     paintBackground(context, canvas.width, canvas.height);
-    if ("filter" in context && adjustmentsChanged()) context.filter = filterString();
-    context.drawImage(currentImage, 0, 0, canvas.width, canvas.height);
+    if (maskAlpha) {
+      const cutout = document.createElement("canvas");
+      drawCutout(cutout);
+      context.drawImage(cutout, 0, 0, canvas.width, canvas.height);
+    } else {
+      if ("filter" in context && adjustmentsChanged()) context.filter = filterString();
+      context.drawImage(currentImage, 0, 0, canvas.width, canvas.height);
+    }
     return canvas;
   }
 
@@ -161,7 +576,7 @@
     canvas.toBlob((blob) => {
       if (!blob) { announce("Falha ao gerar o arquivo de exportação."); return; }
       downloadBlob(blob, exportFormat);
-      announce(`${exportFormat.toUpperCase()} exportado no seu dispositivo. Nesta versão, o fundo original é preservado.`);
+      announce(exportFormat.toUpperCase() + " exportado no seu dispositivo." + (maskAlpha ? " Fundo removido aplicado." : ""));
     }, mime, quality);
   }
 
@@ -201,6 +616,9 @@
   }));
   dropZone.addEventListener("drop", (event) => { const file = event.dataTransfer?.files?.[0]; if (file) loadFile(file); });
 
+  removeBackgroundButton.addEventListener("click", removeBackground);
+  restoreOriginalButton.addEventListener("click", restoreOriginal);
+
   document.querySelectorAll(".swatch[data-bg]").forEach((button) => {
     button.addEventListener("click", () => {
       const value = button.dataset.bg;
@@ -237,6 +655,7 @@
   const tabPairs = [
     ["tabFundo", "panelFundo"],
     ["tabAjustes", "panelAjustes"],
+    ["tabRefinar", "panelRefinar"],
     ["tabExportar", "panelExportar"],
   ];
   function selectTab(activeId) {
@@ -246,6 +665,8 @@
       $(tabId).setAttribute("aria-selected", String(active));
       $(panelId).classList.toggle("hidden", !active);
     });
+    preview.style.cursor = activeId === "tabRefinar" && maskAlpha ? "none" : "";
+    if (activeId !== "tabRefinar" && brushCursor) brushCursor.hidden = true;
   }
   tabPairs.forEach(([tabId]) => $(tabId).addEventListener("click", () => selectTab(tabId)));
 
@@ -262,8 +683,13 @@
 
   exportButton.addEventListener("click", exportImage);
   copyButton.addEventListener("click", copyImage);
-  window.addEventListener("beforeunload", () => { if (currentUrl) URL.revokeObjectURL(currentUrl); });
+  window.addEventListener("beforeunload", () => {
+    if (currentUrl) URL.revokeObjectURL(currentUrl);
+    if (aiWorker) aiWorker.terminate();
+  });
 
   applyBackground();
   applyPreview();
+  setAiControls();
+  syncRefineControls();
 })();

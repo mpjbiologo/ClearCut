@@ -16,7 +16,7 @@ ClearCut será uma aplicação web estática, hospedada no GitHub Pages. O objet
 
 ## Estado atual
 
-**Fase atual — fundação publicada e protótipo ISNet int8 em validação isolada.**
+**Fase atual — editor com remoção de fundo por IA (ISNet int8) integrada.**
 
 Já estão sendo preparados:
 - Interface responsiva em português.
@@ -25,9 +25,12 @@ Já estão sendo preparados:
 - Troca de fundo (transparente, cores, gradientes e cor personalizada) com aplicação na exportação.
 - Ajustes de brilho, contraste e saturação, zoom da pré-visualização e exportação em PNG ou JPG, em tamanho original, metade ou um quarto, além de cópia como PNG para a área de transferência.
 - Estrutura PWA e cache do shell da aplicação.
-- Laboratório experimental ISNet int8 para comparar WASM e WebGPU.\n- Coleta de tempo de download, criação da sessão, inferência e estimativa de memória.\n- Checklist de avaliação visual e protocolo documentado antes da integração definitiva.
+- Laboratório experimental ISNet int8 para comparar WASM e WebGPU.
+- Remoção de fundo com IA no editor principal (botão "Remover fundo com IA"), com WebGPU quando disponível e fallback automático para WASM, executada em Web Worker sem bloquear a interface.
+- Refinamento do recorte com pincel (remover/restaurar), desfazer/refazer, limite da máscara e suavização da borda.
+- Coleta de tempo de download, criação da sessão, inferência e estimativa de memória.\n- Checklist de avaliação visual e protocolo documentado antes da integração definitiva.
 
-**Atenção:** a remoção automática por IA ainda não está habilitada no editor principal. O laboratório ISNet é experimental e não representa aprovação do modelo. A integração depende de validação de qualidade, desempenho, memória, CORS, integridade e funcionamento nos navegadores-alvo. A interface principal não simulará uma remoção que ainda não ocorreu.
+**Atenção:** a remoção por IA baixa o modelo ISNet (~44 MB, licença Apache-2.0) na primeira vez, a partir do Hugging Face, e o runtime ONNX a partir do jsDelivr; sem rede na primeira execução, a remoção falha e a imagem original é mantida. O modelo não fica guardado entre visitas (baixa de novo a cada sessão) e não há validação de hash dos pesos em tempo de execução. A qualidade varia por imagem: cabelo, vidro e fundos complexos podem precisar do pincel de refinamento. O laboratório ISNet continua disponível para comparar WASM e WebGPU e registrar métricas. A interface principal não simulará uma remoção que ainda não ocorreu.
 
 ## Tecnologias planejadas
 
