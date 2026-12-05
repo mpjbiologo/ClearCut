@@ -54,6 +54,10 @@ BiRefNet Lite Web é o candidato principal para um primeiro protótipo, não uma
 
 O motor integrado ao editor principal foi o **ISNet int8** (chenjindu/isnet-web, revisão `cda7d26`, ~44 MB, Apache-2.0), e não o BiRefNet Lite: ele já estava validado no laboratório isolado, é menos da metade do tamanho e usa entrada de 1024 × 1024. A integração reaproveita o mesmo worker (`isnet-worker.js`) e o mesmo protocolo de mensagens do laboratório, com WebGPU quando disponível e fallback automático para WASM. Os portões que seguem abertos (hash SHA-256 em tempo de execução, cache persistente, matriz de qualidade completa e testes de memória em dispositivos com pouca RAM) estão registrados em `docs/ISNET-BENCHMARK.md` e no README. O BiRefNet Lite permanece como alternativa documentada para comparação futura.
 
+## Teste em andamento (2026-12-05)
+
+O ISNet não resolveu um desenho com fundo de bar cheio de objetos: devolveu restos de fundo semitransparentes (letreiro, bolas) que a limpeza de máscara não separou, e removeu a camisa xadrez junto com o fundo. Por isso foi criado um laboratório isolado do BiRefNet Lite (`birefnet-lab.html` + `birefnet-worker.js`, branch `teste-birefnet-lab`): clevr-tools/birefnet-lite-web, MIT, revisão fixada `f01535dc`, variante 768 (~104 MB) para WebGPU e 512 (~101 MB) para WASM, saída por sigmoid sem esticar mínimo/máximo. A validação com o modelo real na mesma imagem de desenho, e a comparação com o ISNet, decidem se o motor do editor muda. A validação de hash SHA-256 dos pesos segue pendente: o manifesto do projeto clevr.tools não foi localizado (o link do repositório na página do modelo retorna 404).
+
 ## Referências
 
 - Modelo BiRefNet Lite Web e licença: https://huggingface.co/clevr-tools/birefnet-lite-web

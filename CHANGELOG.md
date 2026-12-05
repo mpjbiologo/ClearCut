@@ -1,5 +1,12 @@
 # Histórico de mudanças
 
+## 2026-12-05 — Laboratório BiRefNet Lite (teste, sem tocar no editor)
+
+- **Novo laboratório (`birefnet-lab.html` + `birefnet-worker.js`):** teste isolado do BiRefNet Lite (clevr-tools/birefnet-lite-web, MIT, revisão fixada `f01535dc`), como alternativa ao ISNet. WebGPU usa a variante 768 × 768 (~104 MB); WASM usa a variante 512 × 512 (~101 MB). A saída são logits convertidos por sigmoid (sem esticar mínimo/máximo, ao contrário do ISNet).
+- **Motivo:** em desenho com fundo cheio de objetos, o ISNet devolve restos de fundo semitransparentes que a limpeza de máscara não consegue separar; o BiRefNet tem IoU publicado bem maior (0,9651 refinado em 768, em 96 imagens) e pode resolver o caso.
+- **Pendente:** validação com o modelo real na imagem de desenho do Marcos, comparação lado a lado com o ISNet, e validação de hash SHA-256 dos pesos (o manifesto do projeto clevr.tools não foi localizado — o link do repositório retorna 404).
+- O editor principal continua usando o ISNet; nada muda para quem usa o ClearCut até uma decisão de troca.
+
 ## 2026-12-05 — Remoção de fundo com IA no editor principal
 
 - **Remoção com IA (etapa 01 no editor):** o botão "Remover fundo com IA" executa o modelo ISNet int8 (~44 MB, baixado na primeira vez) em Web Worker, com WebGPU quando disponível e fallback automático para WASM. A máscara é aplicada na pré-visualização, no fundo escolhido e na exportação.
