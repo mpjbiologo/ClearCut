@@ -6,6 +6,7 @@
 - **Ajustes de imagem:** brilho, contraste e saturação com pré-visualização ao vivo e aplicação na exportação, com botão para redefinir.
 - **Zoom da pré-visualização:** de 50% a 200%, com botão para ajustar à tela.
 - **Exportação:** escolha entre PNG e JPG (o JPG usa fundo branco quando o fundo é transparente), tamanho original, metade ou um quarto, e botão para copiar a imagem como PNG para a área de transferência.
+- **Interface mais simples:** as ferramentas agora ficam em abas (Fundo, Ajustes e Exportar), mostrando um grupo de cada vez; as funções futuras aparecem só como uma linha de "em breve".
 - **Visual:** barra superior fixa, novos tokens de cor, estados de seleção nas ferramentas, sliders estilizados e controles de exportação em segmentos.
 
 ## 2026-11-30 — Correção da seleção livre e dos controles

@@ -57,8 +57,13 @@
           <div class="tool-card tool-card-active"><span class="tool-icon">✦</span><div><strong>Remoção com IA</strong><p>Segmentação local no navegador</p></div><span class="tool-state">Próxima etapa</span></div>
           <a class="lab-entry" href="./isnet-lab.html">Abrir laboratório experimental ISNet ↗</a>
 
-          <div class="tool-section">
-            <p class="tool-section-title">FUNDO</p>
+          <div class="tabs" role="tablist" aria-label="Ferramentas">
+            <button id="tabFundo" class="tab selected" type="button" role="tab" aria-selected="true" aria-controls="panelFundo">Fundo</button>
+            <button id="tabAjustes" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panelAjustes">Ajustes</button>
+            <button id="tabExportar" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panelExportar">Exportar</button>
+          </div>
+
+          <div id="panelFundo" class="tab-panel" role="tabpanel" aria-labelledby="tabFundo">
             <div class="swatches" role="group" aria-label="Fundo da imagem">
               <button class="swatch swatch-checker selected" type="button" data-bg="transparent" aria-pressed="true" title="Transparente"><span class="sr-only">Transparente</span></button>
               <button class="swatch" type="button" data-bg="#ffffff" style="--swatch:#ffffff" aria-pressed="false" title="Branco"><span class="sr-only">Branco</span></button>
@@ -75,8 +80,7 @@
             <p class="tool-hint">O fundo aparece na pré-visualização e na exportação.</p>
           </div>
 
-          <div class="tool-section">
-            <p class="tool-section-title">AJUSTES</p>
+          <div id="panelAjustes" class="tab-panel hidden" role="tabpanel" aria-labelledby="tabAjustes">
             <div class="slider-row">
               <label for="brightnessRange">Brilho</label>
               <input id="brightnessRange" type="range" min="0" max="200" value="100" step="1">
@@ -95,14 +99,7 @@
             <button id="resetAdjustments" class="text-button" type="button" disabled>Redefinir ajustes</button>
           </div>
 
-          <div class="tool-section">
-            <p class="tool-section-title">RECORTE</p>
-            <div class="tool-card"><span class="tool-icon">✎</span><div><strong>Refinar recorte</strong><p>Pincéis para remover e restaurar</p></div><span class="tool-lock">03</span></div>
-            <div class="tool-card"><span class="tool-icon">▧</span><div><strong>Recortar e ajustar</strong><p>Enquadramento e proporções</p></div><span class="tool-lock">04</span></div>
-          </div>
-
-          <div class="export-area">
-            <div class="export-title">EXPORTAR</div>
+          <div id="panelExportar" class="tab-panel hidden" role="tabpanel" aria-labelledby="tabExportar">
             <div class="segmented" role="group" aria-label="Formato de exportação">
               <button id="formatPng" class="segmented-button selected" type="button" aria-pressed="true">PNG</button>
               <button id="formatJpg" class="segmented-button" type="button" aria-pressed="false">JPG</button>
@@ -118,6 +115,7 @@
             <button id="copyButton" class="button button-secondary" type="button" disabled>Copiar PNG para a área de transferência</button>
             <p id="exportNote" class="export-note">Carregue uma imagem para habilitar a exportação.</p>
           </div>
+          <p class="coming-soon">Em breve: refinar recorte e recortar e ajustar.</p>
         </aside>
       </div>
     </section>

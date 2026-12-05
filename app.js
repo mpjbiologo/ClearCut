@@ -234,6 +234,21 @@
   zoomIn.addEventListener("click", () => setZoom(zoom + ZOOM_STEP));
   zoomFit.addEventListener("click", () => setZoom(1));
 
+  const tabPairs = [
+    ["tabFundo", "panelFundo"],
+    ["tabAjustes", "panelAjustes"],
+    ["tabExportar", "panelExportar"],
+  ];
+  function selectTab(activeId) {
+    tabPairs.forEach(([tabId, panelId]) => {
+      const active = tabId === activeId;
+      $(tabId).classList.toggle("selected", active);
+      $(tabId).setAttribute("aria-selected", String(active));
+      $(panelId).classList.toggle("hidden", !active);
+    });
+  }
+  tabPairs.forEach(([tabId]) => $(tabId).addEventListener("click", () => selectTab(tabId)));
+
   $("formatPng").addEventListener("click", () => setFormat("png"));
   $("formatJpg").addEventListener("click", () => setFormat("jpg"));
   function setFormat(format) {
