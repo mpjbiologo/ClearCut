@@ -22,6 +22,10 @@
 .ai-action{padding:12px 9px;border-bottom:1px solid #26332a}.button-ai{width:100%;background:var(--green);color:#102017;font-size:12px}.ai-progress{height:7px;background:#26332a;border-radius:10px;overflow:hidden;margin:10px 0 0}.ai-progress span{display:block;height:100%;width:0;background:var(--green);transition:width .2s}.ai-status{font-size:9px;color:#829287;line-height:1.5;margin:9px 0 0}.ai-action .text-button{margin-top:8px}
 .tab:disabled{opacity:.35;cursor:not-allowed}
 .refine-actions{display:flex;gap:8px;margin-bottom:10px}.refine-actions .button-secondary{margin-top:0;flex:1}
+.check-row{display:flex;align-items:center;gap:8px;font-size:11px;color:#c8d4c9;margin:2px 0 10px;cursor:pointer}
+.check-row input{accent-color:var(--green);width:15px;height:15px;cursor:pointer}
+.check-row:has(input:disabled){opacity:.45;cursor:default}
+.check-row:has(input:disabled) input{cursor:default}
 .brush-cursor{position:fixed;z-index:9999;pointer-events:none;border:1.5px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #101713,0 0 0 2px #ffffffa8;transform:translate(-50%,-50%);background:transparent;min-width:2px;min-height:2px}
 .brush-cursor[data-tool="restore"]{border-color:#a3e6b4;box-shadow:0 0 0 1px #102017,0 0 0 2px #a3e6b4a8}
 .brush-cursor[hidden]{display:none}

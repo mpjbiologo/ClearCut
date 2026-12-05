@@ -125,12 +125,13 @@
               <input id="edgeSoftnessRange" type="range" min="0" max="12" value="0" step="1">
               <span id="edgeSoftnessValue" class="slider-value">0 px</span>
             </div>
+            <label class="check-row"><input id="cleanupToggle" type="checkbox" checked> Remover fragmentos soltos</label>
             <div class="refine-actions">
               <button id="undoMask" class="button button-secondary" type="button" disabled>↶ Desfazer</button>
               <button id="redoMask" class="button button-secondary" type="button" disabled>↷ Refazer</button>
             </div>
             <button id="resetMaskButton" class="text-button" type="button" disabled>Redefinir máscara gerada pela IA</button>
-            <p class="tool-hint">Pinte sobre a imagem para apagar ou recuperar áreas do recorte.</p>
+            <p class="tool-hint">Pinte sobre a imagem para apagar ou recuperar áreas do recorte. A limpeza mantém só o maior recorte e apaga pedaços de fundo soltos; desmarcar volta à máscara original da IA e apaga as edições do pincel.</p>
           </div>
 
           <div id="panelExportar" class="tab-panel hidden" role="tabpanel" aria-labelledby="tabExportar">
