@@ -22,6 +22,8 @@ Já estão sendo preparados:
 - Interface responsiva em português.
 - Seleção de arquivos, arrastar e soltar e pré-visualização.
 - Exportação local de imagem.
+- Troca de fundo (transparente, cores, gradientes e cor personalizada) com aplicação na exportação.
+- Ajustes de brilho, contraste e saturação, zoom da pré-visualização e exportação em PNG ou JPG, em tamanho original, metade ou um quarto, além de cópia como PNG para a área de transferência.
 - Estrutura PWA e cache do shell da aplicação.
 - Laboratório experimental ISNet int8 para comparar WASM e WebGPU.\n- Coleta de tempo de download, criação da sessão, inferência e estimativa de memória.\n- Checklist de avaliação visual e protocolo documentado antes da integração definitiva.
 
